@@ -1,13 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import E1RMChart from './components/E1RMChart';
+import UserMenu from './components/UserMenu';
+import AuthModal from './components/AuthModal';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { saveCachedFile, getCachedFile, deleteCachedFile } from './utils/fileStorage';
 
 const API_HOST = "http://localhost:8000";
 
-function App() {
+function DashboardContent() {
+  const { currentUser } = useAuth();
+
   // File upload state
   const [workoutFile, setWorkoutFile] = useState(null);
+  const [workoutFileMeta, setWorkoutFileMeta] = useState(null);
   const [biometricsFile, setBiometricsFile] = useState(null);
+  const [biometricsFileMeta, setBiometricsFileMeta] = useState(null);
+
   const [userBirthday, setUserBirthday] = useState("2002-05-14");
   const [userCurrentAge, setUserCurrentAge] = useState(24);
   const [trainingLoading, setTrainingLoading] = useState(false);
@@ -59,6 +68,117 @@ function App() {
   const [predictLoading, setPredictLoading] = useState(false);
   const [predictError, setPredictError] = useState(null);
   const [predictionResult, setPredictionResult] = useState(null);
+
+  // Load cached files from IndexedDB
+  const loadCachedFiles = useCallback(async () => {
+    try {
+      const cachedWorkout = await getCachedFile('workoutFile');
+      if (cachedWorkout) {
+        setWorkoutFile(cachedWorkout.file);
+        setWorkoutFileMeta({ ...cachedWorkout.meta, isCached: true });
+      }
+
+      const cachedBiometrics = await getCachedFile('biometricsFile');
+      if (cachedBiometrics) {
+        setBiometricsFile(cachedBiometrics.file);
+        setBiometricsFileMeta({ ...cachedBiometrics.meta, isCached: true });
+      }
+    } catch (err) {
+      console.warn('Error loading files from IndexedDB cache:', err);
+    }
+  }, []);
+
+  // Sync demographics whenever currentUser changes
+  useEffect(() => {
+    if (currentUser) {
+      if (currentUser.birthday) {
+        setUserBirthday(currentUser.birthday);
+        setSimpleInputs(prev => ({ ...prev, birthday: currentUser.birthday }));
+      }
+      if (currentUser.currentAge != null) {
+        setUserCurrentAge(currentUser.currentAge);
+        setSimpleInputs(prev => ({ ...prev, current_age: currentUser.currentAge }));
+        setPredictionInputs(prev => ({ ...prev, Age: parseFloat(currentUser.currentAge) || 24.0 }));
+      }
+      if (currentUser.bodyWeight != null) {
+        setSimpleInputs(prev => ({ ...prev, body_weight: currentUser.bodyWeight }));
+        setPredictionInputs(prev => ({ ...prev, Body_Weight: currentUser.bodyWeight }));
+      }
+    }
+  }, [currentUser]);
+
+  // Load cached files on mount
+  useEffect(() => {
+    loadCachedFiles();
+  }, [loadCachedFiles]);
+
+  // Handle new Workout file selection
+  const handleWorkoutFileChange = async (file) => {
+    if (!file) return;
+    setWorkoutFile(file);
+    setWorkoutFileMeta({
+      name: file.name,
+      size: file.size,
+      lastModified: file.lastModified,
+      isCached: false
+    });
+    try {
+      await saveCachedFile('workoutFile', file);
+    } catch (e) {
+      console.warn('Failed to cache workout file in IndexedDB:', e);
+    }
+  };
+
+  // Handle new Biometrics file selection
+  const handleBiometricsFileChange = async (file) => {
+    if (!file) return;
+    setBiometricsFile(file);
+    setBiometricsFileMeta({
+      name: file.name,
+      size: file.size,
+      lastModified: file.lastModified,
+      isCached: false
+    });
+    try {
+      await saveCachedFile('biometricsFile', file);
+    } catch (e) {
+      console.warn('Failed to cache biometrics file in IndexedDB:', e);
+    }
+  };
+
+  // Remove Workout File
+  const handleRemoveWorkoutFile = async (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setWorkoutFile(null);
+    setWorkoutFileMeta(null);
+    await deleteCachedFile('workoutFile');
+  };
+
+  // Remove Biometrics File
+  const handleRemoveBiometricsFile = async (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setBiometricsFile(null);
+    setBiometricsFileMeta(null);
+    await deleteCachedFile('biometricsFile');
+  };
+
+  // Clear state when cache cleared from AuthModal
+  const handleCacheCleared = () => {
+    setWorkoutFile(null);
+    setWorkoutFileMeta(null);
+    setBiometricsFile(null);
+    setBiometricsFileMeta(null);
+  };
+
+  // Helper to format file size
+  const formatFileSize = (bytes) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   // Common exercises list
   const commonExercises = [
@@ -203,53 +323,117 @@ function App() {
 
   return (
     <div className="app-container">
-      {/* Header */}
+      {/* Header with Navigation & User Profile */}
       <header className="app-header">
-        <h1 className="gradient-title" id="main-title">Wodle AI Dashboard</h1>
-        <p className="subtitle">Load workout data and predict Estimated 1-Rep Max (e1RM)</p>
+        <div className="header-top-row">
+          <div className="brand-group">
+            <div className="brand-badge">v2.0 • Local AI Engine</div>
+            <h1 className="gradient-title" id="main-title">Wodle AI Dashboard</h1>
+          </div>
+          <UserMenu />
+        </div>
+        <p className="subtitle">
+          {currentUser ? (
+            <>Welcome back, <strong style={{ color: '#f3f4f6' }}>{currentUser.name}</strong>. Predict Estimated 1-Rep Max (e1RM) using your workout & biometrics logs.</>
+          ) : (
+            <>Load workout data and predict Estimated 1-Rep Max (e1RM)</>
+          )}
+        </p>
       </header>
 
       <div className="dashboard-grid">
         {/* Step 1: File Loading & Model Training */}
         <section className="glass-card">
-          <h2 className="form-section-title">1. Train Best Predictive Model</h2>
+          <div className="card-header-flex">
+            <h2 className="form-section-title">1. Train Best Predictive Model</h2>
+            {(workoutFileMeta?.isCached || biometricsFileMeta?.isCached) && (
+              <span className="cached-badge-pill" title="Datasets restored from local browser storage">
+                ⚡️ Restored from Local Cache
+              </span>
+            )}
+          </div>
+
           <form onSubmit={handleTrainSubmit}>
             <div className="upload-grid">
               {/* Workout File Box */}
-              <label className="upload-box" id="workout-upload-label">
+              <div
+                className={`upload-box ${workoutFile ? 'has-file' : ''}`}
+                id="workout-upload-box"
+                onClick={() => document.getElementById('workout-file-input').click()}
+              >
                 <input
                   type="file"
                   accept=".csv"
-                  onChange={(e) => setWorkoutFile(e.target.files[0])}
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleWorkoutFileChange(e.target.files[0]);
+                    }
+                  }}
                   style={{ display: 'none' }}
                   id="workout-file-input"
                 />
                 <span className="upload-icon">🏋️‍♂️</span>
                 <p><strong>Workout Logs CSV</strong></p>
                 {workoutFile ? (
-                  <span className="file-name">{workoutFile.name}</span>
+                  <div className="file-info-container">
+                    <span className="file-name">{workoutFile.name}</span>
+                    <span className="file-submeta">
+                      {formatFileSize(workoutFile.size || workoutFileMeta?.size)}
+                      {workoutFileMeta?.isCached && ' • Cached'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-remove-file"
+                      onClick={handleRemoveWorkoutFile}
+                      title="Remove file"
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
                 ) : (
-                  <span>Select strong_workouts.csv</span>
+                  <span>Click to select strong_workouts.csv</span>
                 )}
-              </label>
+              </div>
 
               {/* Biometrics File Box */}
-              <label className="upload-box" id="biometrics-upload-label">
+              <div
+                className={`upload-box ${biometricsFile ? 'has-file' : ''}`}
+                id="biometrics-upload-box"
+                onClick={() => document.getElementById('biometrics-file-input').click()}
+              >
                 <input
                   type="file"
                   accept=".csv"
-                  onChange={(e) => setBiometricsFile(e.target.files[0])}
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleBiometricsFileChange(e.target.files[0]);
+                    }
+                  }}
                   style={{ display: 'none' }}
                   id="biometrics-file-input"
                 />
                 <span className="upload-icon">⚖️</span>
                 <p><strong>Renpho Biometrics CSV</strong></p>
                 {biometricsFile ? (
-                  <span className="file-name">{biometricsFile.name}</span>
+                  <div className="file-info-container">
+                    <span className="file-name">{biometricsFile.name}</span>
+                    <span className="file-submeta">
+                      {formatFileSize(biometricsFile.size || biometricsFileMeta?.size)}
+                      {biometricsFileMeta?.isCached && ' • Cached'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-remove-file"
+                      onClick={handleRemoveBiometricsFile}
+                      title="Remove file"
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
                 ) : (
-                  <span>Select renpho.csv</span>
+                  <span>Click to select renpho.csv</span>
                 )}
-              </label>
+              </div>
             </div>
 
             {/* Optional Personal Demographics */}
@@ -879,8 +1063,18 @@ function App() {
           )}
         </section>
       </div>
+
+      {/* User Auth and Profile Modal */}
+      <AuthModal onCacheCleared={handleCacheCleared} />
     </div>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <AuthProvider>
+      <DashboardContent />
+    </AuthProvider>
+  );
+}
+
