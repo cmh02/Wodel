@@ -224,7 +224,7 @@ def _get_exercise_history(exercise_name: str) -> list[dict[str, Any]]:
         return []
 
     history_list = []
-    recent_rows = filtered.tail(15)
+    recent_rows = filtered.sort_values("Time").tail(15)
     for idx, row in recent_rows.iterrows():
         raw_time = row.get("Time", "")
         date_str = str(raw_time).split()[0] if pd.notna(raw_time) and str(raw_time).strip() else f"Session #{idx}"
