@@ -35,6 +35,7 @@ class Pipeline:
         biometricsFilePath: str = "data/renpho.csv",
         birthday: str | pd.Timestamp | None = None,
         current_age: float | None = None,
+        workoutFormat: str = "strong",
     ) -> pd.DataFrame:
         """Run - Execute Data Pipeline
 
@@ -47,6 +48,7 @@ class Pipeline:
             biometricsFilePath: The path to the biometrics CSV file to load.
             birthday: The birthdate of the user.
             current_age: The current age of the user.
+            workoutFormat: The workout CSV format ("strong" or "hevy").
 
         Returns:
             pd.DataFrame: The fully cleaned, engineered, and augmented DataFrame ready for model fitting.
@@ -54,7 +56,12 @@ class Pipeline:
         logger.info(f"Starting data pipeline for: {filePath}")
 
         # Load Workout Data
-        rawData = DataLoader.loadFromStrongCSV(filePath)
+        if workoutFormat == "strong":
+            rawData = DataLoader.loadFromStrongCSV(filePath)
+        elif workoutFormat == "hevy":
+            rawData = DataLoader.loadFromHevyCSV(filePath)
+        else:
+            raise ValueError(f"Unsupported workout format: {workoutFormat}")
 
         # Clean Cardio/Distance
         strengthData = DataCleaner.removeAnyDistance(rawData)

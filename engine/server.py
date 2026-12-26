@@ -14,7 +14,7 @@ Do not rely on the current API to maintain structure, format, or compatability.
 import logging
 import os
 import tempfile
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -103,6 +103,7 @@ class SimplePredictionRequest(BaseModel):
 async def trainModel(
     workoutFile: UploadFile = File(...),  # noqa: B008
     biometricsFile: UploadFile = File(...),  # noqa: B008
+    workoutFormat: Literal["strong", "hevy"] = Form("strong"),  # noqa: B008
     birthday: str | None = Form(None),  # noqa: B008
     currentAge: float | None = Form(None),  # noqa: B008
 ) -> dict[str, Any]:
@@ -112,8 +113,9 @@ async def trainModel(
     data processing pipeline, trains multiple regression models, and stores the best one.
 
     Args:
-        workoutFile: The uploaded Strong workout logs CSV.
+        workoutFile: The uploaded workout logs CSV.
         biometricsFile: The uploaded Renpho biometrics CSV.
+        workoutFormat: The workout CSV format ("strong" or "hevy").
         birthday: Optional birthdate string (YYYY-MM-DD).
         currentAge: Optional current age in years.
 
@@ -151,6 +153,7 @@ async def trainModel(
                 biometricsTempPath,
                 birthday=birthday,
                 current_age=currentAge,
+                workoutFormat=workoutFormat,
             )
 
             # Perform model training and analysis

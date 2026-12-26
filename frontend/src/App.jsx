@@ -14,6 +14,7 @@ function DashboardContent() {
   // File upload state
   const [workoutFile, setWorkoutFile] = useState(null);
   const [workoutFileMeta, setWorkoutFileMeta] = useState(null);
+  const [workoutFormat, setWorkoutFormat] = useState('strong');
   const [biometricsFile, setBiometricsFile] = useState(null);
   const [biometricsFileMeta, setBiometricsFileMeta] = useState(null);
 
@@ -242,6 +243,7 @@ function DashboardContent() {
     const formData = new FormData();
     formData.append("workoutFile", workoutFile);
     formData.append("biometricsFile", biometricsFile);
+    formData.append("workoutFormat", workoutFormat);
     if (userBirthday) formData.append("birthday", userBirthday);
     if (userCurrentAge) formData.append("currentAge", userCurrentAge);
 
@@ -354,6 +356,22 @@ function DashboardContent() {
           </div>
 
           <form onSubmit={handleTrainSubmit}>
+            <div className="input-group workout-format-selector">
+              <label htmlFor="workout-format">Workout Data Format</label>
+              <select
+                id="workout-format"
+                className="input-control"
+                value={workoutFormat}
+                onChange={(e) => setWorkoutFormat(e.target.value)}
+              >
+                <option value="strong">Strong</option>
+                <option value="hevy">Hevy</option>
+              </select>
+              <span className="input-help-text">
+                Select the app that produced your workout CSV.
+              </span>
+            </div>
+
             <div className="upload-grid">
               {/* Workout File Box */}
               <div
@@ -391,7 +409,9 @@ function DashboardContent() {
                     </button>
                   </div>
                 ) : (
-                  <span>Click to select strong_workouts.csv</span>
+                  <span>
+                    Click to select {workoutFormat === 'hevy' ? 'hevy_workouts.csv' : 'strong_workouts.csv'}
+                  </span>
                 )}
               </div>
 
