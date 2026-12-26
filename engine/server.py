@@ -4,6 +4,10 @@ Author: Chris Hinkson (@cmh02)
 
 FastAPI backend server that handles file uploads, runs the data engineering pipeline,
 trains machine learning models, and serves predictions.
+
+Note that this is a completely disposable API for demonstration purposes.
+It is not intended to be a long-term API or production-ready service.
+Do not rely on the current API to maintain structure, format, or compatability.
 """
 
 # Library Imports
