@@ -107,6 +107,54 @@ class DataLoader:
             raise
 
     @staticmethod
+    def loadFromHevyCSV(filePath: str) -> pd.DataFrame:
+        """Load Data - Hevy App Format
+
+        This helper loads workout data from the Hevy app's CSV export and
+        parses it into the standard workout schema. Hevy repeats workout-level
+        fields on every set, so only the fields describing the exercise set are
+        retained.
+
+        Args:
+            filePath: The path to the Hevy CSV file to load.
+
+        Returns:
+            pd.DataFrame: The loaded and cleaned pandas DataFrame.
+        """
+        logger.info(f"Attempting to load Hevy CSV data from: {filePath}")
+        try:
+            # Read CSV
+            df = pd.read_csv(filePath)
+
+            # Map Hevy's set-level columns to the standard workout schema.
+            column_mapping = {
+                "start_time": "Time",
+                "exercise_title": "Name",
+                "set_index": "Set Order",
+                "weight_lbs": "Weight",
+                "reps": "Reps",
+                "distance_miles": "Distance",
+            }
+
+            # Verify if expected columns exist
+            for src_col in column_mapping:
+                if src_col not in df.columns:
+                    raise KeyError(f"Expected column '{src_col}' not found in CSV.")
+
+            # Select and rename only the fields needed by the standard schema
+            df_cleaned = df[list(column_mapping.keys())].rename(columns=column_mapping)
+
+            # Convert workout start time to the standard datetime column
+            df_cleaned["Time"] = pd.to_datetime(df_cleaned["Time"])
+
+            logger.info(f"Successfully loaded and parsed {len(df_cleaned)} rows of Hevy data.")
+            return df_cleaned
+
+        except Exception:
+            logger.exception(f"Failed to load Hevy CSV from {filePath}!")
+            raise
+
+    @staticmethod
     def loadFromRenphoCSV(filePath: str) -> pd.DataFrame:
         """Load Data - Renpho Scale Format
 
