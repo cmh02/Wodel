@@ -136,16 +136,27 @@ class DataLoader:
                 "distance_miles": "Distance",
             }
 
-            # Verify if expected columns exist
-            for src_col in column_mapping:
+            # Time and exercise name are required to identify each workout set.
+            for src_col in ("start_time", "exercise_title"):
                 if src_col not in df.columns:
                     raise KeyError(f"Expected column '{src_col}' not found in CSV.")
 
-            # Select and rename only the fields needed by the standard schema
+            # Add optional set measurements when the export omits their columns.
+            defaults = {"set_index": 0, "weight_lbs": 0, "reps": 0, "distance_miles": 0}
+            for src_col, default in defaults.items():
+                if src_col not in df.columns:
+                    df[src_col] = default
+
+            # Select and rename only the fields needed by the standard schema.
             df_cleaned = df[list(column_mapping.keys())].rename(columns=column_mapping)
 
-            # Convert workout start time to the standard datetime column
+            # Convert values and normalize Hevy's zero-based set index to 1-based.
             df_cleaned["Time"] = pd.to_datetime(df_cleaned["Time"])
+            for column in ("Set Order", "Weight", "Reps", "Distance"):
+                df_cleaned[column] = pd.to_numeric(df_cleaned[column], errors="coerce")
+            df_cleaned["Set Order"] = df_cleaned["Set Order"].fillna(0) + 1
+            for column in ("Weight", "Reps", "Distance"):
+                df_cleaned[column] = df_cleaned[column].fillna(0)
 
             logger.info(f"Successfully loaded and parsed {len(df_cleaned)} rows of Hevy data.")
             return df_cleaned
