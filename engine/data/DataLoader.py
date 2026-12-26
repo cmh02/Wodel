@@ -151,7 +151,9 @@ class DataLoader:
             df_cleaned = df[list(column_mapping.keys())].rename(columns=column_mapping)
 
             # Convert values and normalize Hevy's zero-based set index to 1-based.
-            df_cleaned["Time"] = pd.to_datetime(df_cleaned["Time"])
+            df_cleaned["Time"] = pd.to_datetime(
+                df_cleaned["Time"], format="%d %b %Y, %H:%M"
+            )
             for column in ("Set Order", "Weight", "Reps", "Distance"):
                 df_cleaned[column] = pd.to_numeric(df_cleaned[column], errors="coerce")
             df_cleaned["Set Order"] = df_cleaned["Set Order"].fillna(0) + 1
