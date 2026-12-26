@@ -146,14 +146,14 @@ class DataLoader:
             for src_col, default in defaults.items():
                 if src_col not in df.columns:
                     df[src_col] = default
+                else:
+                    df[src_col] = df[src_col].fillna(default)
 
             # Select and rename only the fields needed by the standard schema.
             df_cleaned = df[list(column_mapping.keys())].rename(columns=column_mapping)
 
             # Convert values and normalize Hevy's zero-based set index to 1-based.
-            df_cleaned["Time"] = pd.to_datetime(
-                df_cleaned["Time"], format="%d %b %Y, %H:%M"
-            )
+            df_cleaned["Time"] = pd.to_datetime(df_cleaned["Time"], format="%d %b %Y, %H:%M")
             for column in ("Set Order", "Weight", "Reps", "Distance"):
                 df_cleaned[column] = pd.to_numeric(df_cleaned[column], errors="coerce")
             df_cleaned["Set Order"] = df_cleaned["Set Order"].fillna(0) + 1
