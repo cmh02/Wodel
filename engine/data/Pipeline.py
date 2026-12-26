@@ -63,6 +63,10 @@ class Pipeline:
         else:
             raise ValueError(f"Unsupported workout format: {workoutFormat}")
 
+        # Normalize input ordering so downstream lag calculations and latest-row
+        # lookups are independent of the source CSV's row order.
+        rawData = rawData.sort_values(["Time", "Name", "Set Order"], kind="stable").reset_index(drop=True)
+
         # Clean Cardio/Distance
         strengthData = DataCleaner.removeAnyDistance(rawData)
 
@@ -80,6 +84,7 @@ class Pipeline:
 
         # Remove any remaining NaN values resulting from augmentation (if any)
         finalData = DataCleaner.removeAnyNaN(augmentedData)
+        finalData = finalData.sort_values(["Time", "Name", "Set Order"], kind="stable").reset_index(drop=True)
 
         logger.info(f"Data pipeline execution completed. Final row count: {len(finalData)}.")
         return finalData
